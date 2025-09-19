@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LinkedIn Research – Demo</title>
+  <style>
+    :root{--bg:#f7f7f9;--card:#ffffff;--muted:#6b7280;--text:#111827;--accent:#1f2937;--primary:#0f766e;--border:#e5e7eb;}
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;
+         margin:0;background:var(--bg);color:var(--text);}
+    header{padding:24px 16px;background:#fff;border-bottom:1px solid var(--border);}
+    header .wrap{max-width:980px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
+    h1{font-size:20px;margin:0;font-weight:600;color:var(--accent)}
+    main{max-width:980px;margin:24px auto;padding:0 16px 40px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    input{width:100%;padding:12px 12px;border:1px solid var(--border);border-radius:10px;font-size:14px}
+    .actions{display:flex;gap:10px;margin-top:12px}
+    button{background:var(--primary);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-weight:600;cursor:pointer}
+    button.secondary{background:#374151}
+    .grid{margin-top:20px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .tile{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+    .tile h3{margin:0 0 4px 0;font-size:15px}
+    .muted{color:var(--muted);font-size:12px}
+    pre{white-space:pre-wrap;word-wrap:break-word;background:#fafafa;border:1px dashed var(--border);padding:10px;border-radius:10px;max-height:280px;overflow:auto}
+    footer{margin-top:24px;text-align:center;color:var(--muted);font-size:12px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr 1fr}}
+    @media (max-width:640px){.row{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>LinkedIn Research – Demo</h1>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="row">
+      <div>
+        <label>n8n Webhook URL (POST)</label>
+        <input id="webhook" placeholder="https://YOUR-N8N/webhook/li-intel">
+      </div>
+      <div>
+        <label>Callback URL (optional)</label>
+        <input id="callback" placeholder="https://webhook.site/your-id">
+      </div>
+      <div>
+        <label>Unternehmens‑Website (Impressum‑Domain)</label>
+        <input id="website" placeholder="https://example.com">
+      </div>
+      <div>
+        <label>Unternehmensname (laut Impressum)</label>
+        <input id="legalname" placeholder="Musterfirma GmbH">
+      </div>
+    </div>
+    <div class="actions">
+      <button id="send">Analyse starten</button>
+      <button class="secondary" id="reset">Zurücksetzen</button>
+    </div>
+    <p class="muted" id="hint">Tipp: Für lange Läufe nutze eine Callback‑URL. Ohne Callback wird die Antwort unten angezeigt.</p>
+  </section>
+
+  <section class="grid" id="resultGrid" style="display:none">
+    <div class="tile">
+      <h3>Unternehmen</h3>
+      <div class="muted" id="companyMeta"></div>
+      <pre id="companySummary"></pre>
+    </div>
+    <div class="tile">
+      <h3>Company Posts (12M)</h3>
+      <pre id="companyPosts"></pre>
+    </div>
+    <div class="tile">
+      <h3>Company Likes (12M)</h3>
+      <pre id="companyLikes"></pre>
+    </div>
+
+    <div class="tile">
+      <h3>CEO</h3>
+      <div class="muted" id="ceoMeta"></div>
+      <pre id="ceoSummary"></pre>
+    </div>
+    <div class="tile">
+      <h3>Head of Supply Chain</h3>
+      <div class="muted" id="scMeta"></div>
+      <pre id="scSummary"></pre>
+    </div>
+    <div class="tile">
+      <h3>Head of Logistics</h3>
+      <div class="muted" id="logMeta"></div>
+      <pre id="logSummary"></pre>
+    </div>
+    <div class="tile">
+      <h3>Head of Procurement</h3>
+      <div class="muted" id="procMeta"></div>
+      <pre id="procSummary"></pre>
+    </div>
+  </section>
+
+  <section class="card" id="rawBox" style="display:none">
+    <h3>Rohdaten</h3>
+    <pre id="raw"></pre>
+  </section>
+
+  <footer>© Demo – modern, sachlich.</footer>
+</main>
+
+<script>
+const el = id => document.getElementById(id);
+el('reset').onclick = () => {
+  ['website','legalname','callback','raw','companyMeta','companySummary','companyPosts','companyLikes','ceoMeta','ceoSummary','scMeta','scSummary','logMeta','logSummary','procMeta','procSummary'].forEach(k=> el(k).textContent='');
+  el('resultGrid').style.display='none';
+  el('rawBox').style.display='none';
+};
+
+el('send').onclick = async () => {
+  const webhook = el('webhook').value.trim();
+  const website = el('website').value.trim();
+  const legalname = el('legalname').value.trim();
+  const callback = el('callback').value.trim();
+
+  if(!webhook){ alert('Bitte die n8n Webhook-URL eintragen.'); return; }
+  if(!website && !legalname){ alert('Bitte Website oder Unternehmensname angeben.'); return; }
+
+  el('hint').textContent = 'Sende Anfrage …';
+  try{
+    const res = await fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ website_url: website, legal_name: legalname, callback_url: callback })
+    });
+    const data = await res.json().catch(()=> ({}));
+
+    if(callback){
+      el('hint').textContent = 'Anfrage angenommen. Ergebnis wird an die Callback‑URL gesendet.';
+      return;
+    }
+
+    el('resultGrid').style.display='grid';
+    el('rawBox').style.display='block';
+    el('raw').textContent = JSON.stringify(data, null, 2);
+
+    const c = data.company || {};
+    el('companyMeta').textContent = [c.companyName, c.companyUrl].filter(Boolean).join(' · ');
+    el('companySummary').textContent = data.companySummary || '';
+    el('companyPosts').textContent = (data.companyPosts||[]).slice(0,10).map(p=>p.text||p.content||p.title||JSON.stringify(p)).join('\\n\\n—\\n\\n');
+    el('companyLikes').textContent = (data.companyLikes||[]).slice(0,10).map(p=>p.text||p.content||p.title||JSON.stringify(p)).join('\\n\\n—\\n\\n');
+
+    const pp = k => data[k+'Profile']||{};
+    const meta = (p) => [p.profile?.name, p.profile?.title, p.profile?.profileUrl].filter(Boolean).join(' · ');
+
+    const ceo = pp('ceo'); el('ceoMeta').textContent = meta(ceo); el('ceoSummary').textContent = ceo.summary||'';
+    const sc  = pp('headSupplyChain'); el('scMeta').textContent = meta(sc); el('scSummary').textContent = sc.summary||'';
+    const lg  = pp('headLogistics'); el('logMeta').textContent = meta(lg); el('logSummary').textContent = lg.summary||'';
+    const pr  = pp('headProcurement'); el('procMeta').textContent = meta(pr); el('procSummary').textContent = pr.summary||'';
+
+    el('hint').textContent = 'Fertig.';
+  }catch(e){
+    el('hint').textContent = 'Fehler: '+ e.message;
+  }
+};
+</script>
+</body>
+</html>
